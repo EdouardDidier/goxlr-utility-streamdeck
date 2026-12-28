@@ -73,10 +73,13 @@ function getFaderTargets(settings) {
 
 async function applyFaders(context, serial, targets) {
     // Work from a local copy of the assignments, so each step sees the result of the previous one.
+    // The mute state is kept alongside each fader's channel, so it moves with the channel on a swap.
     let faders = status.mixers[serial].fader_status;
     let current = {};
+    let mutes = {};
     for (let fader of Object.values(faderSettings)) {
         current[fader] = faders[fader].channel;
+        mutes[fader] = faders[fader].mute_state;
     }
 
     for (let fader of Object.values(faderSettings)) {
@@ -85,21 +88,34 @@ async function applyFaders(context, serial, targets) {
             continue;
         }
 
+        // If the channel was already on another fader, the daemon swaps the two faders, so the
+        // other fader takes over this fader's old channel. Otherwise the old channel is simply replaced.
+        let other = Object.keys(current).find(f => current[f] === channel);
+        let oldChannel = current[fader];
+        let oldMute = mutes[fader];
+        let channelMute = (other !== undefined) ? mutes[other] : "Unmuted";
+
         try {
             await sendFader(serial, fader, channel);
+
+            // The daemon unmutes a channel that leaves the faders and restores its volume. Silencing it
+            // after the SetFader keeps it silent, as a volume restore before it would be undone.
+            if (other === undefined && oldMute !== "Unmuted") {
+                let response = await websocket.send_daemon_command("GetStatus");
+                silenceVolume(serial, oldChannel, response.Status.mixers[serial].levels);
+            }
         } catch (e) {
             console.warn(`Failed to assign ${channel} to fader ${fader}: ${e}`);
             $SD.showAlert(context);
             break;
         }
 
-        // If the channel was already on another fader, the daemon swaps the two faders, so the
-        // other fader takes over this fader's old channel. Otherwise the old channel is simply replaced.
-        let other = Object.keys(current).find(f => current[f] === channel);
         if (other !== undefined) {
-            current[other] = current[fader];
+            current[other] = oldChannel;
+            mutes[other] = oldMute;
         }
         current[fader] = channel;
+        mutes[fader] = channelMute;
     }
 
     fadersMonitors[context]?.setState();

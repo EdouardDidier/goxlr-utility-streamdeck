@@ -29,8 +29,7 @@ function findChannelMute(serial, channel) {
 }
 
 // Returns the submix input for a channel, or undefined if submixes are unavailable or disabled.
-function getSubmixInput(serial, channel) {
-    let levels = status.mixers[serial].levels;
+function getSubmixInput(levels, channel) {
     if (levels.submix_supported === true && levels.submix !== null) {
         return levels.submix.inputs[channel];
     }
@@ -62,9 +61,34 @@ function isVolumeSilenced(serial, channel) {
     }
 
     let levels = status.mixers[serial].levels;
-    let submixInput = getSubmixInput(serial, channel);
+    let submixInput = getSubmixInput(levels, channel);
     let submixSilent = (submixInput === undefined) || (submixInput.volume === 0);
     return levels.volumes[channel] === 0 && submixSilent;
+}
+
+// Simulates a mute by volume, remembering the previous values. Returns false if the channel is already silent.
+function silenceVolume(serial, channel, levels) {
+    let key = `${serial}/${channel}`;
+    let submixInput = getSubmixInput(levels, channel);
+    let mainVolume = levels.volumes[channel];
+    let submixVolume = (submixInput !== undefined) ? submixInput.volume : 0;
+    if (mainVolume === 0 && submixVolume === 0) {
+        // Already silent, so there is nothing to restore later.
+        return false;
+    }
+
+    let hasSeparateSubmix = (submixInput !== undefined && !submixInput.linked);
+    simulatedMutes[key] = {
+        volume: mainVolume,
+        sub_volume: hasSeparateSubmix ? submixVolume : undefined,
+    };
+
+    // A linked submix is moved by the daemon along with the main volume, so sending both causes rounding drift.
+    sendVolume(serial, channel, 0);
+    if (hasSeparateSubmix) {
+        sendSubVolume(serial, channel, 0);
+    }
+    return true;
 }
 
 // Returns true if a command was sent, false if nothing can be done for this channel.
@@ -91,7 +115,7 @@ function toggleChannelMute(serial, channel) {
     // Simulated mute by volume.
     let key = `${serial}/${channel}`;
     let levels = status.mixers[serial].levels;
-    let submixInput = getSubmixInput(serial, channel);
+    let submixInput = getSubmixInput(levels, channel);
 
     if (isVolumeSilenced(serial, channel)) {
         let entry = simulatedMutes[key];
@@ -104,23 +128,5 @@ function toggleChannelMute(serial, channel) {
         return true;
     }
 
-    let mainVolume = levels.volumes[channel];
-    let submixVolume = (submixInput !== undefined) ? submixInput.volume : 0;
-    if (mainVolume === 0 && submixVolume === 0) {
-        // Already silent, so there is nothing to restore later.
-        return false;
-    }
-
-    let hasSeparateSubmix = (submixInput !== undefined && !submixInput.linked);
-    simulatedMutes[key] = {
-        volume: mainVolume,
-        sub_volume: hasSeparateSubmix ? submixVolume : undefined,
-    };
-
-    // A linked submix is moved by the daemon along with the main volume, so sending both causes rounding drift.
-    sendVolume(serial, channel, 0);
-    if (hasSeparateSubmix) {
-        sendSubVolume(serial, channel, 0);
-    }
-    return true;
+    return silenceVolume(serial, channel, levels);
 }
