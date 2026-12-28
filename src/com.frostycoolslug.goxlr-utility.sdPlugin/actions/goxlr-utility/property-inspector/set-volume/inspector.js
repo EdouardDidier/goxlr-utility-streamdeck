@@ -68,6 +68,8 @@ function loadSettings() {
         // We're attached to a button, so pop up things relevant..
         document.querySelector("#mode").classList.remove("hidden");
         document.querySelector("#volume-wrapper").classList.remove("hidden");
+    } else {
+        document.querySelector("#encoder-actions").classList.remove("hidden");
     }
 
     let submix_supported = device.mixers[current_mixer].levels.submix_supported === true;
@@ -100,6 +102,16 @@ document.querySelector("#mixers").addEventListener('change', (e) => {
 });
 
 document.querySelector("#mode").addEventListener('change', (e) => {
+    pluginSettings = Utils.getFormValue(document.querySelector("#volume-form"));
+    $PI.setSettings(pluginSettings);
+});
+
+document.querySelector("#press_action").addEventListener('change', (e) => {
+    pluginSettings = Utils.getFormValue(document.querySelector("#volume-form"));
+    $PI.setSettings(pluginSettings);
+});
+
+document.querySelector("#touch_action").addEventListener('change', (e) => {
     pluginSettings = Utils.getFormValue(document.querySelector("#volume-form"));
     $PI.setSettings(pluginSettings);
 });

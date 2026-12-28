@@ -1,4 +1,4 @@
-const changeVolume = new Action('com.frostycoolslug.goxlr-utility.volume');
+const changeVolume = new Action('com.zeddydy.goxlr-utility.volume');
 const encoderVolumeMonitors = {};
 
 // External handlers for if the device disappears, or we're not connected..
@@ -54,6 +54,7 @@ class EncoderVolumeMonitor {
         this.device = `/mixers/${serial}`
 
         this.fader_status = `/mixers/${serial}/fader_status/`;
+        this.cough_button = `/mixers/${serial}/cough_button`;
 
         let self = this;
         this.#event_handle = function(e) {
@@ -72,7 +73,8 @@ class EncoderVolumeMonitor {
 
     #onEvent(self, event) {
         let patch = event.patch;
-        if (patch.path === self.device || patch.path === self.monitor_a || patch.path === self.monitor_b || patch.path === self.monitor_submix) {
+        if (patch.path === self.device || patch.path === self.monitor_a || patch.path === self.monitor_b || patch.path === self.monitor_submix
+            || patch.path.startsWith(self.fader_status) || patch.path.startsWith(self.cough_button)) {
             self.setState();
         }
     }
@@ -120,9 +122,14 @@ class EncoderVolumeMonitor {
         }
 
         let percent = Math.round(((volume / 255) * 100));
+
+        // The channel shown is the B channel in Mix B, otherwise the A channel.
+        let shown_channel = (this.mix === "B") ? ChannelNameReadable[this.channel_b] : ch_a;
+        let value = isChannelMuted(this.serial, shown_channel) ? "MUTED" : percent + "%";
+
         $SD.setFeedback(this.context, {
             title: title,
-            value: percent + "%",
+            value: value,
             indicator: {
                 value: percent,
             }
@@ -199,6 +206,49 @@ changeVolume.onKeyUp(({action, context, device, event, payload}) => {
 });
 
 changeVolume.onDialUp(({action, context, device, event, payload}) => {
+    runEncoderAction(payload.settings.press_action ?? "mute", context, payload);
+});
+
+changeVolume.onTouchTap(({action, context, device, event, payload}) => {
+    runEncoderAction(payload.settings.touch_action ?? "mix", context, payload);
+});
+
+function runEncoderAction(name, context, payload) {
+    if (name === "mute") {
+        toggleEncoderMute(context, payload);
+    } else if (name === "mix") {
+        switchMix(context, payload);
+    }
+}
+
+function toggleEncoderMute(context, payload) {
+    let serial = payload.settings.serial;
+    let mix = payload.settings.mix;
+
+    if (!websocket.is_connected()) {
+        console.warn("Not Connected to Utility, Unable to Execute");
+        $SD.showAlert(context);
+    } else if (status === undefined || status.mixers[serial] === undefined) {
+        console.warn("Mixer isn't present, unable to perform action")
+        $SD.showAlert(context);
+    } else {
+        let submix_supported = status.mixers[serial].levels.submix_supported === true;
+        let submix_enabled = (status.mixers[serial].levels.submix !== null);
+
+        let channel = ChannelNameReadable[(mix === "B") ? payload.settings["sub-channel"] : payload.settings.channel];
+
+        if ((submix_supported && submix_enabled && channel === "MicMonitor") || channel === undefined) {
+            $SD.showAlert(context);
+            return;
+        }
+
+        if (!toggleChannelMute(serial, channel)) {
+            $SD.showAlert(context);
+        }
+    }
+}
+
+function switchMix(context, payload) {
     // Ok, we're going to change the setting here and flip our mix if supported
     let serial = payload.settings.serial;
     let mix = payload.settings.mix;
@@ -221,7 +271,7 @@ changeVolume.onDialUp(({action, context, device, event, payload}) => {
         }
 
         if (mix === "A") {
-            // We need to do some checks before switching to Mix B.. 
+            // We need to do some checks before switching to Mix B..
             if (channel_a === "LineOut" || channel_a === "MicMonitor" || channel_a === "Headphones") {
                 // Do nothing, these channels dont have a Mix B.
                 return;
@@ -243,7 +293,7 @@ changeVolume.onDialUp(({action, context, device, event, payload}) => {
         $SD.setSettings(context, settings);
         $SD.getSettings(context);
     }
-});
+}
 
 // This is incredibly similar to the button press above, but with some tiny changes
 changeVolume.onDialRotate(({action, context, device, event, payload}) => {

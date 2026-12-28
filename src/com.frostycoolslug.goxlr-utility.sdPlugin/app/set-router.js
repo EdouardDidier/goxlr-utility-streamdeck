@@ -1,4 +1,4 @@
-const changeRouting = new Action('com.frostycoolslug.goxlr-utility.routing');
+const changeRouting = new Action('com.zeddydy.goxlr-utility.routing');
 const routeMonitors = {};
 
 /// Utility Behaviours

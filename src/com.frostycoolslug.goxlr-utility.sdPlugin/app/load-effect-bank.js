@@ -1,4 +1,4 @@
-const loadFxBank = new Action('com.frostycoolslug.goxlr-utility.load-effect-bank');
+const loadFxBank = new Action('com.zeddydy.goxlr-utility.load-effect-bank');
 const fxBankMonitors = {};
 
 // External handlers for if the device disappears, or we're not connected..

@@ -1,4 +1,4 @@
-const toggleMixAssignment = new Action('com.frostycoolslug.goxlr-utility.toggle-mix-assignment');
+const toggleMixAssignment = new Action('com.zeddydy.goxlr-utility.toggle-mix-assignment');
 const mixAssignmentMonitors = {};
 
 /// Utility Behaviours

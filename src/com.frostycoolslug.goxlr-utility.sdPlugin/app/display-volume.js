@@ -1,4 +1,4 @@
-const displayVolume = new Action('com.frostycoolslug.goxlr-utility.display-volume');
+const displayVolume = new Action('com.zeddydy.goxlr-utility.display-volume');
 const volumeMonitors = {};
 
 // External handlers for if the device disappears, or we're not connected..
