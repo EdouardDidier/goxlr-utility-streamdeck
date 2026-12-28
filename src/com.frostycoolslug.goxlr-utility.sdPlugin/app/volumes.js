@@ -43,9 +43,9 @@ function createEncoderVolumeMonitor(context, settings) {
 
     if (encoderVolumeMonitors[context] !== undefined) {
         encoderVolumeMonitors[context].destroy();
-        encoderVolumeMonitors[context] = new EncoderVolumeMonitor(context, serial, mix, channel_a, channel_b);
+        encoderVolumeMonitors[context] = new EncoderVolumeMonitor(context, serial, mix, channel_a, channel_b, settings);
     } else {
-        encoderVolumeMonitors[context] = new EncoderVolumeMonitor(context, serial, mix, channel_a, channel_b);
+        encoderVolumeMonitors[context] = new EncoderVolumeMonitor(context, serial, mix, channel_a, channel_b, settings);
     }
     encoderVolumeMonitors[context].setState();
 }
@@ -59,6 +59,8 @@ class EncoderVolumeMonitor {
     mix = undefined;
     channel_a = undefined;
     channel_b = undefined;
+    // The encoder's action settings, for the fader style options
+    settings = undefined;
 
     monitor_a = undefined;
     monitor_b = undefined;
@@ -69,12 +71,13 @@ class EncoderVolumeMonitor {
 
     #event_handle = () => {};
 
-    constructor(context, serial, mix, channel_a, channel_b) {
+    constructor(context, serial, mix, channel_a, channel_b, settings) {
         this.context = context;
         this.serial = serial;
         this.mix = mix;
         this.channel_a = channel_a;
         this.channel_b = channel_b;
+        this.settings = settings;
         this.monitor_a = `/mixers/${serial}/levels/volumes/${ChannelNameReadable[channel_a]}`;
         this.monitor_b = `/mixers/${serial}/levels/submix/inputs/${ChannelNameReadable[channel_b]}/volume`;
 
@@ -163,7 +166,7 @@ class EncoderVolumeMonitor {
         let muted = isChannelMuted(this.serial, shown_channel);
 
         // Only send the background and icon when they change, as the images are large
-        let style = encoderStyleFeedback(this.serial, shown_channel);
+        let style = encoderStyleFeedback(this.serial, shown_channel, this.settings);
         let styleJson = JSON.stringify(style);
         let styleParts = (styleJson !== this.last_style) ? style : {};
         this.last_style = styleJson;

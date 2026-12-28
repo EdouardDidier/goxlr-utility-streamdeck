@@ -116,6 +116,16 @@ document.querySelector("#touch_action").addEventListener('change', (e) => {
     $PI.setSettings(pluginSettings);
 });
 
+document.querySelector("#fader_background").addEventListener('change', (e) => {
+    pluginSettings = Utils.getFormValue(document.querySelector("#volume-form"));
+    $PI.setSettings(pluginSettings);
+});
+
+document.querySelector("#fader_icon").addEventListener('change', (e) => {
+    pluginSettings = Utils.getFormValue(document.querySelector("#volume-form"));
+    $PI.setSettings(pluginSettings);
+});
+
 document.querySelector("#channel").addEventListener('change', (e) => {
     // When the channel is changed, change the subchannel if applicable..
     let value = e.target.value;

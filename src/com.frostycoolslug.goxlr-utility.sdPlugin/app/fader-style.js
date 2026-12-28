@@ -11,7 +11,8 @@ function faderBackground(colour) {
     return "data:image/svg+xml;charset=utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><defs><linearGradient id="f" x1="0" y1="8" x2="0" y2="91" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${colour}" stop-opacity="0"/><stop offset=".4" stop-color="${colour}" stop-opacity=".13"/><stop offset=".75" stop-color="${colour}" stop-opacity=".25"/><stop offset="1" stop-color="${colour}" stop-opacity=".4"/></linearGradient><linearGradient id="s" x1="0" y1="8" x2="0" y2="91" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${colour}" stop-opacity="0"/><stop offset=".9" stop-color="${colour}" stop-opacity=".5"/><stop offset="1" stop-color="${colour}"/></linearGradient><radialGradient id="g" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(100 100) scale(95 14)"><stop offset="0" stop-color="${colour}" stop-opacity=".7"/><stop offset=".43" stop-color="${colour}" stop-opacity=".42"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient><linearGradient id="l" x1="0" y1="0" x2="200" y2="0" gradientUnits="userSpaceOnUse"><stop offset=".1" stop-color="${colour}" stop-opacity="0"/><stop offset=".5" stop-color="${colour}"/><stop offset=".9" stop-color="${colour}" stop-opacity="0"/></linearGradient></defs><rect width="200" height="100" fill="#121212"/><rect y="84" width="200" height="16" fill="url(#g)"/><rect y="99" width="200" height="1" fill="url(#l)"/><rect x="5.5" y="8" width="189" height="83.5" rx="8" fill="#121212"/><rect x="5.5" y="8" width="189" height="83.5" rx="8" fill="url(#f)" stroke="url(#s)"/></svg>`);
 }
 
-// Returns the fader a channel sits on, with its colour and scribble, or undefined if it is on no fader.
+// Returns the fader a channel sits on, with its top and bottom colours and scribble, or undefined if it is on no fader.
+// The colours are "#rrggbb", or undefined when the fader has no colour set.
 function findFaderStyle(serial, channel) {
     if (channel === undefined || status === undefined || status.mixers[serial] === undefined) {
         return undefined;
@@ -21,25 +22,35 @@ function findFaderStyle(serial, channel) {
     for (let fader of Object.keys(mixer.fader_status)) {
         if (mixer.fader_status[fader].channel === channel) {
             let colours = mixer.lighting?.faders?.[fader]?.colours;
-            let colour = undefined;
-            if (colours?.colour_two !== undefined && colours.colour_two !== "000000") {
-                colour = "#" + colours.colour_two;
-            } else if (colours?.colour_one !== undefined && colours.colour_one !== "000000") {
-                colour = "#" + colours.colour_one;
-            }
 
-            return {fader: fader, colour: colour, scribble: mixer.fader_status[fader].scribble};
+            return {
+                fader: fader,
+                top: colours?.colour_one ? "#" + colours.colour_one : undefined,
+                bottom: colours?.colour_two ? "#" + colours.colour_two : undefined,
+                scribble: mixer.fader_status[fader].scribble,
+            };
         }
     }
 
     return undefined;
 }
 
-// Feedback for the background and icon parts of the encoder layout.
-function encoderStyleFeedback(serial, channel) {
+// Feedback for the background and icon parts of the encoder layout. The settings are the encoder's action settings,
+// and missing ones use the defaults: the bottom colour, and the fader icon.
+function encoderStyleFeedback(serial, channel, settings) {
     let style = findFaderStyle(serial, channel);
-    let colour = style?.colour;
-    let icon = (style !== undefined) ? getFaderIcon(serial, style.fader, style.scribble) : undefined;
+    let placement = settings?.fader_background;
+    let showLogo = (settings?.fader_icon === "logo");
+
+    let colour = undefined;
+    if (placement === "top") {
+        colour = style?.top;
+    } else if (placement !== "none") {
+        colour = style?.bottom;
+    }
+
+    // With the logo there is no fader icon to load.
+    let icon = (style !== undefined && !showLogo) ? getFaderIcon(serial, style.fader, style.scribble) : undefined;
 
     return {
         background: (colour !== undefined) ? {value: faderBackground(colour), opacity: 1} : {opacity: 0},
