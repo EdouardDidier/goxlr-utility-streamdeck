@@ -2,6 +2,13 @@
     "id": "goxlrVolume",
     "items": [
         {
+            "key": "background",
+            "type": "pixmap",
+            "rect": [0, 0, 200, 100],
+            "zOrder": 0,
+            "opacity": 0
+        },
+        {
             "key": "dial_title",
             "type": "text",
             "rect": [16, 10, 136, 24],
@@ -9,12 +16,21 @@
                 "size": 16,
                 "weight": 600
             },
-            "alignment": "left"
+            "alignment": "left",
+            "zOrder": 1
         },
         {
             "key": "icon",
             "type": "pixmap",
-            "rect": [16, 40, 48, 48]
+            "rect": [16, 40, 48, 48],
+            "zOrder": 1
+        },
+        {
+            "key": "fader_icon",
+            "type": "pixmap",
+            "rect": [16, 40, 48, 48],
+            "zOrder": 2,
+            "opacity": 0
         },
         {
             "key": "value",
@@ -24,13 +40,14 @@
                 "size": 24,
                 "weight": 600
             },
-            "alignment": "right"
+            "alignment": "right",
+            "zOrder": 1
         },
         {
             "key": "mute_icon",
             "type": "pixmap",
             "rect": [152, 40, 32, 32],
-            "zOrder": 1,
+            "zOrder": 2,
             "opacity": 0
         },
         {
@@ -39,7 +56,8 @@
             "rect": [76, 74, 108, 12],
             "value": 0,
             "subtype": 4,
-            "border_w": 0
+            "border_w": 0,
+            "zOrder": 1
         }
     ]
 }

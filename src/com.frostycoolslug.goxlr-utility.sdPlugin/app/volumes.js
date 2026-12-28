@@ -78,15 +78,18 @@ class EncoderVolumeMonitor {
     // access to them.
     context = undefined;
 
+    // The encoder's action settings, for the fader style options
     settings = undefined;
     serial = undefined;
     mix = undefined;
     channel_a = undefined;
     channel_b = undefined;
-
     monitor_a = undefined;
     monitor_b = undefined;
     device = undefined;
+
+    // The last style sent, so the images are only resent when they change
+    last_style = undefined;
 
     #event_handle = () => {};
 
@@ -102,6 +105,7 @@ class EncoderVolumeMonitor {
 
         this.fader_status = `/mixers/${this.serial}/fader_status/`;
         this.cough_button = `/mixers/${this.serial}/cough_button`;
+        this.lighting_faders = `/mixers/${this.serial}/lighting/faders/`;
 
         let self = this;
         this.#event_handle = function(e) {
@@ -131,7 +135,8 @@ class EncoderVolumeMonitor {
     #onEvent(self, event) {
         let patch = event.patch;
         if (patch.path === self.device || patch.path === self.monitor_a || patch.path === self.monitor_b || patch.path === self.monitor_submix
-            || patch.path.startsWith(self.fader_status) || patch.path.startsWith(self.cough_button)) {
+            || patch.path.startsWith(self.fader_status) || patch.path.startsWith(self.cough_button)
+            || patch.path.startsWith(self.lighting_faders)) {
             self.setState();
         }
     }
@@ -145,11 +150,14 @@ class EncoderVolumeMonitor {
                     value: 0
                 },
                 ...encoderValueFeedback("??", false),
+                ...encoderStyleFeedback(undefined, undefined),
             };
             if (this.settings.target === "fader") {
                 feedback.dial_title = formatEncoderTitle(this.context, undefined, "", encoderFaderNumber(this.settings));
             }
             $SD.setFeedback(this.context, feedback);
+            // The next connected update must send the style again
+            this.last_style = undefined;
             return;
         }
 
@@ -191,12 +199,19 @@ class EncoderVolumeMonitor {
         let shown_channel = (this.mix === "B") ? ChannelNameReadable[this.channel_b] : ch_a;
         let muted = isChannelMuted(this.serial, shown_channel);
 
+        // Only send the background and icon when they change, as the images are large
+        let style = encoderStyleFeedback(this.serial, shown_channel, this.settings);
+        let styleJson = JSON.stringify(style);
+        let styleParts = (styleJson !== this.last_style) ? style : {};
+        this.last_style = styleJson;
+
         $SD.setFeedback(this.context, {
             dial_title: formatEncoderTitle(this.context, channel, mix_label, encoderFaderNumber(this.settings)),
             ...encoderValueFeedback(percent + "%", muted),
             indicator: {
                 value: percent,
-            }
+            },
+            ...styleParts,
         });
     }
 }
