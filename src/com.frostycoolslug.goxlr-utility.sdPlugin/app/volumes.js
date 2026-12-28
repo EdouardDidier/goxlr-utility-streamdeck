@@ -1,5 +1,18 @@
-const changeVolume = new Action('com.frostycoolslug.goxlr-utility.volume');
+const changeVolume = new Action('com.zeddydy.goxlr-utility.volume');
 const encoderVolumeMonitors = {};
+
+const MuteIcon = "data:image/svg+xml;charset=utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="M4 12h6l8-7v22l-8-7H4z" fill="#fff"/><path d="M21 12l8 8M29 12l-8 8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`);
+
+// Value text and mute icon for the encoder layout. The icon replaces the value while muted.
+function encoderValueFeedback(value, muted) {
+    return {
+        value: muted ? "" : value,
+        mute_icon: {
+            value: MuteIcon,
+            opacity: muted ? 1 : 0
+        }
+    };
+}
 
 // External handlers for if the device disappears, or we're not connected..
 function encoderVolumeMonitorExternalStateChange() {
@@ -54,6 +67,7 @@ class EncoderVolumeMonitor {
         this.device = `/mixers/${serial}`
 
         this.fader_status = `/mixers/${serial}/fader_status/`;
+        this.cough_button = `/mixers/${serial}/cough_button`;
 
         let self = this;
         this.#event_handle = function(e) {
@@ -72,7 +86,8 @@ class EncoderVolumeMonitor {
 
     #onEvent(self, event) {
         let patch = event.patch;
-        if (patch.path === self.device || patch.path === self.monitor_a || patch.path === self.monitor_b || patch.path === self.monitor_submix) {
+        if (patch.path === self.device || patch.path === self.monitor_a || patch.path === self.monitor_b || patch.path === self.monitor_submix
+            || patch.path.startsWith(self.fader_status) || patch.path.startsWith(self.cough_button)) {
             self.setState();
         }
     }
@@ -83,7 +98,7 @@ class EncoderVolumeMonitor {
                 indicator: {
                     value: 0
                 },
-                value: "??",
+                ...encoderValueFeedback("??", false),
             })
             return;
         }
@@ -120,9 +135,14 @@ class EncoderVolumeMonitor {
         }
 
         let percent = Math.round(((volume / 255) * 100));
+
+        // The channel shown is the B channel in Mix B, otherwise the A channel.
+        let shown_channel = (this.mix === "B") ? ChannelNameReadable[this.channel_b] : ch_a;
+        let muted = isChannelMuted(this.serial, shown_channel);
+
         $SD.setFeedback(this.context, {
             title: title,
-            value: percent + "%",
+            ...encoderValueFeedback(percent + "%", muted),
             indicator: {
                 value: percent,
             }
@@ -199,6 +219,49 @@ changeVolume.onKeyUp(({action, context, device, event, payload}) => {
 });
 
 changeVolume.onDialUp(({action, context, device, event, payload}) => {
+    runEncoderAction(payload.settings.press_action ?? "mute", context, payload);
+});
+
+changeVolume.onTouchTap(({action, context, device, event, payload}) => {
+    runEncoderAction(payload.settings.touch_action ?? "mix", context, payload);
+});
+
+function runEncoderAction(name, context, payload) {
+    if (name === "mute") {
+        toggleEncoderMute(context, payload);
+    } else if (name === "mix") {
+        switchMix(context, payload);
+    }
+}
+
+function toggleEncoderMute(context, payload) {
+    let serial = payload.settings.serial;
+    let mix = payload.settings.mix;
+
+    if (!websocket.is_connected()) {
+        console.warn("Not Connected to Utility, Unable to Execute");
+        $SD.showAlert(context);
+    } else if (status === undefined || status.mixers[serial] === undefined) {
+        console.warn("Mixer isn't present, unable to perform action")
+        $SD.showAlert(context);
+    } else {
+        let submix_supported = status.mixers[serial].levels.submix_supported === true;
+        let submix_enabled = (status.mixers[serial].levels.submix !== null);
+
+        let channel = ChannelNameReadable[(mix === "B") ? payload.settings["sub-channel"] : payload.settings.channel];
+
+        if ((submix_supported && submix_enabled && channel === "MicMonitor") || channel === undefined) {
+            $SD.showAlert(context);
+            return;
+        }
+
+        if (!toggleChannelMute(serial, channel)) {
+            $SD.showAlert(context);
+        }
+    }
+}
+
+function switchMix(context, payload) {
     // Ok, we're going to change the setting here and flip our mix if supported
     let serial = payload.settings.serial;
     let mix = payload.settings.mix;
@@ -221,7 +284,7 @@ changeVolume.onDialUp(({action, context, device, event, payload}) => {
         }
 
         if (mix === "A") {
-            // We need to do some checks before switching to Mix B.. 
+            // We need to do some checks before switching to Mix B..
             if (channel_a === "LineOut" || channel_a === "MicMonitor" || channel_a === "Headphones") {
                 // Do nothing, these channels dont have a Mix B.
                 return;
@@ -243,7 +306,7 @@ changeVolume.onDialUp(({action, context, device, event, payload}) => {
         $SD.setSettings(context, settings);
         $SD.getSettings(context);
     }
-});
+}
 
 // This is incredibly similar to the button press above, but with some tiny changes
 changeVolume.onDialRotate(({action, context, device, event, payload}) => {
@@ -351,7 +414,7 @@ function setupEncoder(context, payload) {
             indicator: {
                 value: 0
             },
-            value: "??"
+            ...encoderValueFeedback("??", false)
         })
 
         createEncoderVolumeMonitor(context, payload.settings);

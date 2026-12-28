@@ -1,4 +1,4 @@
-const muteToggle = new Action('com.frostycoolslug.goxlr-utility.toggle-mute');
+const muteToggle = new Action('com.zeddydy.goxlr-utility.toggle-mute');
 const muteMonitors = {};
 let longPress = null;
 

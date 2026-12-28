@@ -1,4 +1,4 @@
-const setMonitorMixAssignment = new Action('com.frostycoolslug.goxlr-utility.set-monitor-mix');
+const setMonitorMixAssignment = new Action('com.zeddydy.goxlr-utility.set-monitor-mix');
 const monitorMixMonitors = {};
 
 let currentMix = null;

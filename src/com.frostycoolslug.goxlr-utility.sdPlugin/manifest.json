@@ -3,7 +3,7 @@
 	"Author": "Craig McLure",
 	"CodePath": "app.html",
 	"Description": "Stream Deck Plugin for the GoXLR Utility",
-	"Name": "GoXLR Utility for StreamDeck",
+	"Name": "GoXLR Utility for StreamDeck (Zeddydy)",
 	"Icon": "actions/goxlr-utility/assets/goxlr-white",
 	"URL": "https://github.com/frostycoolslug/goxlr-utility-streamdeck",
 	"Version": "0.4.3",
@@ -21,7 +21,7 @@
 		}
 	],
 
-	"Category": "GoXLR Utility",
+	"Category": "GoXLR Utility (Zeddydy)",
 	"CategoryIcon": "actions/goxlr-utility/assets/goxlr-white",
 	"Actions": [
 		{
@@ -36,7 +36,7 @@
 				}
 			],
 			"Tooltip": "Loads a GoXLR Profile",
-			"UUID": "com.frostycoolslug.goxlr-utility.profile",
+			"UUID": "com.zeddydy.goxlr-utility.profile",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/load-profile/inspector.html"
 		},
 		{
@@ -51,7 +51,7 @@
 				}
 			],
 			"Tooltip": "Loads a GoXLR Microphone Profile",
-			"UUID": "com.frostycoolslug.goxlr-utility.micprofile",
+			"UUID": "com.zeddydy.goxlr-utility.micprofile",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/load-mic-profile/inspector.html"
 		},
 
@@ -67,7 +67,7 @@
 				}
 			],
 			"Tooltip": "Configures a specific route on the GoXLR",
-			"UUID": "com.frostycoolslug.goxlr-utility.routing",
+			"UUID": "com.zeddydy.goxlr-utility.routing",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/set-router/inspector.html"
 		},
 
@@ -76,7 +76,8 @@
 			"Name": "Set Channel Volume",
 			"Controllers": ["Keypad", "Encoder"],
 			"Encoder": {
-				"layout": "$B1"
+				"layout": "layouts/volume.json",
+				"TriggerDescription": { "Rotate": "Adjust Volume", "Push": "Mute / Switch Mix", "Touch": "Mute / Switch Mix" }
 			},
 			"States": [
 				{
@@ -84,7 +85,7 @@
 				}
 			],
 			"Tooltip": "Configures the Volume for a Specific Channel",
-			"UUID": "com.frostycoolslug.goxlr-utility.volume",
+			"UUID": "com.zeddydy.goxlr-utility.volume",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/set-volume/inspector.html"
 		},
 		{
@@ -96,7 +97,7 @@
 				}
 			],
 			"Tooltip": "Displays the current volume level of a channel",
-			"UUID": "com.frostycoolslug.goxlr-utility.display-volume",
+			"UUID": "com.zeddydy.goxlr-utility.display-volume",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/display-volume/inspector.html"
 		},
 		{
@@ -111,7 +112,7 @@
 				}
 			],
 			"Tooltip": "Configures the Mute Setting on a Fader",
-			"UUID": "com.frostycoolslug.goxlr-utility.toggle-mute",
+			"UUID": "com.zeddydy.goxlr-utility.toggle-mute",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/toggle-mute/inspector.html"
 		},
 		{
@@ -126,7 +127,7 @@
 				}
 			],
 			"Tooltip": "Configures the Mute Setting for the Microphone",
-			"UUID": "com.frostycoolslug.goxlr-utility.toggle-mic-mute",
+			"UUID": "com.zeddydy.goxlr-utility.toggle-mic-mute",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/toggle-mic-mute/inspector.html"
 		},
 		{
@@ -141,7 +142,7 @@
 				}
 			],
 			"Tooltip": "Toggles the Mix Assignment of the Selected Output between Mix A and Mix B",
-			"UUID": "com.frostycoolslug.goxlr-utility.toggle-mix-assignment",
+			"UUID": "com.zeddydy.goxlr-utility.toggle-mix-assignment",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/toggle-mix-assignment/inspector.html"
 		},
 		{
@@ -155,7 +156,7 @@
 					"Image": "actions/goxlr-utility/assets/goxlr-grey"
 				}			],
 			"Tooltip": "Sets the Monitor's to the Selected Mix",
-			"UUID": "com.frostycoolslug.goxlr-utility.set-monitor-mix",
+			"UUID": "com.zeddydy.goxlr-utility.set-monitor-mix",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/set-monitor-mix/inspector.html"
 		},
 		{
@@ -170,7 +171,7 @@
 				}
 			],
 			"Tooltip": "Configures the Fx State on the GoXLR",
-			"UUID": "com.frostycoolslug.goxlr-utility.toggle-fx",
+			"UUID": "com.zeddydy.goxlr-utility.toggle-fx",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/toggle-fx/inspector.html"
 		},
 		{
@@ -185,7 +186,7 @@
 				}
 			],
 			"Tooltip": "Loads an Fx Preset to the GoXLR",
-			"UUID": "com.frostycoolslug.goxlr-utility.load-effect-bank",
+			"UUID": "com.zeddydy.goxlr-utility.load-effect-bank",
 			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/load-effect-bank/inspector.html"
 		}
 	]

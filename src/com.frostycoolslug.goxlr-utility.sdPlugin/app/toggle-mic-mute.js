@@ -1,4 +1,4 @@
-const toggleMicMute = new Action('com.frostycoolslug.goxlr-utility.toggle-mic-mute');
+const toggleMicMute = new Action('com.zeddydy.goxlr-utility.toggle-mic-mute');
 const micMuteMonitors = {};
 
 /// Utility Behaviours

@@ -1,4 +1,4 @@
-const fxToggle = new Action('com.frostycoolslug.goxlr-utility.toggle-fx');
+const fxToggle = new Action('com.zeddydy.goxlr-utility.toggle-fx');
 const fxMonitors = {};
 
 /// Utility Behaviours

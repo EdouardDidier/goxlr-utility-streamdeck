@@ -1,5 +1,5 @@
-const changeProfile = new Action('com.frostycoolslug.goxlr-utility.profile');
-const changeMicProfile = new Action('com.frostycoolslug.goxlr-utility.micprofile');
+const changeProfile = new Action('com.zeddydy.goxlr-utility.profile');
+const changeMicProfile = new Action('com.zeddydy.goxlr-utility.micprofile');
 const profileMonitors = {};
 
 /// Utility Behaviours
