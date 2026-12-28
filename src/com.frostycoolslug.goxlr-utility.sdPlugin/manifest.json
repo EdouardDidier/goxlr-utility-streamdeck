@@ -161,6 +161,21 @@
 		},
 		{
 			"Icon": "actions/goxlr-utility/assets/goxlr-white",
+			"Name": "Set Faders",
+			"States": [
+				{
+					"Image": "actions/goxlr-utility/assets/goxlr-white"
+				},
+				{
+					"Image": "actions/goxlr-utility/assets/goxlr-grey"
+				}
+			],
+			"Tooltip": "Assigns channels to the faders without changing the profile",
+			"UUID": "com.zeddydy.goxlr-utility.set-faders",
+			"PropertyInspectorPath": "actions/goxlr-utility/property-inspector/set-faders/inspector.html"
+		},
+		{
+			"Icon": "actions/goxlr-utility/assets/goxlr-white",
 			"Name": "Set Fx States",
 			"States": [
 				{

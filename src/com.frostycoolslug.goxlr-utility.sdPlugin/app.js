@@ -65,6 +65,7 @@ function utilityOffline() {
     basicExternalStateChange();
     mixAssignmentExternalStateChange();
     monitorMixExternalStateChange();
+    setFadersExternalStateChange();
 }
 
 function utilityOnline() {
@@ -79,6 +80,7 @@ function utilityOnline() {
     basicExternalStateChange();
     mixAssignmentExternalStateChange();
     monitorMixExternalStateChange();
+    setFadersExternalStateChange();
 }
 
 function retryConnection() {
