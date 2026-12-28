@@ -22,6 +22,10 @@ class Websocket {
         this.#address = address;
     }
 
+    get_address() {
+        return this.#address;
+    }
+
     is_connected() {
         if (this.#websocket !== undefined) {
             return (this.#websocket.readyState === 0 || this.#websocket.readyState === 1);
