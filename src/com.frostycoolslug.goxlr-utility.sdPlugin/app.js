@@ -68,6 +68,9 @@ function utilityOffline() {
 }
 
 function utilityOnline() {
+    // Icons may have changed while we were away, so load them again..
+    clearFaderIcons();
+
     // Inform any active commands..
     routingExternalStateChange();
     muteToggleExternalStateChange();
