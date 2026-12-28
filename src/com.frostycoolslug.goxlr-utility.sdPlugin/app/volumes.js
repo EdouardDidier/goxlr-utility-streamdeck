@@ -1,6 +1,19 @@
 const changeVolume = new Action('com.zeddydy.goxlr-utility.volume');
 const encoderVolumeMonitors = {};
 
+const MuteIcon = "data:image/svg+xml;charset=utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="M4 12h6l8-7v22l-8-7H4z" fill="#fff"/><path d="M21 12l8 8M29 12l-8 8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`);
+
+// Value text and mute icon for the encoder layout. The icon replaces the value while muted.
+function encoderValueFeedback(value, muted) {
+    return {
+        value: muted ? "" : value,
+        mute_icon: {
+            value: MuteIcon,
+            opacity: muted ? 1 : 0
+        }
+    };
+}
+
 // External handlers for if the device disappears, or we're not connected..
 function encoderVolumeMonitorExternalStateChange() {
     // We should never fully remove the mute monitors, so that when the connection comes back we can reestablish them..
@@ -85,7 +98,7 @@ class EncoderVolumeMonitor {
                 indicator: {
                     value: 0
                 },
-                value: "??",
+                ...encoderValueFeedback("??", false),
             })
             return;
         }
@@ -125,11 +138,11 @@ class EncoderVolumeMonitor {
 
         // The channel shown is the B channel in Mix B, otherwise the A channel.
         let shown_channel = (this.mix === "B") ? ChannelNameReadable[this.channel_b] : ch_a;
-        let value = isChannelMuted(this.serial, shown_channel) ? "MUTED" : percent + "%";
+        let muted = isChannelMuted(this.serial, shown_channel);
 
         $SD.setFeedback(this.context, {
             title: title,
-            value: value,
+            ...encoderValueFeedback(percent + "%", muted),
             indicator: {
                 value: percent,
             }
@@ -401,7 +414,7 @@ function setupEncoder(context, payload) {
             indicator: {
                 value: 0
             },
-            value: "??"
+            ...encoderValueFeedback("??", false)
         })
 
         createEncoderVolumeMonitor(context, payload.settings);

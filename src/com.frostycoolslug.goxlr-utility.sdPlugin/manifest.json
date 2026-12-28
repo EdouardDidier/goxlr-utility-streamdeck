@@ -76,7 +76,7 @@
 			"Name": "Set Channel Volume",
 			"Controllers": ["Keypad", "Encoder"],
 			"Encoder": {
-				"layout": "$B1",
+				"layout": "layouts/volume.json",
 				"TriggerDescription": { "Rotate": "Adjust Volume", "Push": "Mute / Switch Mix", "Touch": "Mute / Switch Mix" }
 			},
 			"States": [
