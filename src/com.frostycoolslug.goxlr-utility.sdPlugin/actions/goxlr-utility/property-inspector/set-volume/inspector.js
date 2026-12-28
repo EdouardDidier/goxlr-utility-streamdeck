@@ -70,6 +70,7 @@ function loadSettings() {
         document.querySelector("#volume-wrapper").classList.remove("hidden");
     } else {
         document.querySelector("#encoder-actions").classList.remove("hidden");
+        document.querySelector("#encoder-target").classList.remove("hidden");
     }
 
     let submix_supported = device.mixers[current_mixer].levels.submix_supported === true;
@@ -78,20 +79,30 @@ function loadSettings() {
     if (submix_supported && submix_enabled) {
         document.querySelector("#micMonitor").remove();
         document.querySelector("#submix").classList.remove("hidden");
-
-        let mix = document.querySelector("#mix").value;
-        if (mix === "A") {
-            document.querySelector("#mix-a").classList.remove("hidden");
-        } else {
-            document.querySelector("#mix-b").classList.remove("hidden");
-        }
-    } else {
-        document.querySelector("#mix-a").classList.remove("hidden");
     }
-    
+    updateChannelRows();
+
 
     let volume = document.querySelector("#volume").value;
     document.querySelector("#volume-value").innerHTML = `${volume}%`;
+}
+
+// Only encoders can follow a fader, a keypad always uses its channel.
+function isFaderTarget() {
+    return actionController === "Encoder" && document.querySelector("#target").value === "fader";
+}
+
+// Shows the channel row for the selected mix. An encoder following a fader gets its channel from the fader,
+// so both channel rows are hidden and the Fader row is shown instead.
+function updateChannelRows() {
+    let current_mixer = device.mixers[document.querySelector("#mixers").value];
+    let submix_active = current_mixer !== undefined && current_mixer.levels.submix_supported === true && current_mixer.levels.submix !== null;
+    let mix = document.querySelector("#mix").value;
+    let fader = isFaderTarget();
+
+    document.querySelector("#mix-a").classList.toggle("hidden", fader || (submix_active && mix !== "A"));
+    document.querySelector("#mix-b").classList.toggle("hidden", fader || !submix_active || mix !== "B");
+    document.querySelector("#fader-row").classList.toggle("hidden", !fader);
 }
 
 document.querySelector("#mixers").addEventListener('change', (e) => {
@@ -135,14 +146,20 @@ document.querySelector("#sub-channel").addEventListener('change', (e) => {
 });
 
 document.querySelector("#mix").addEventListener('change', (e) => {
-    if (e.target.value === "A") {
-        document.querySelector("#mix-a").classList.remove("hidden");
-        document.querySelector("#mix-b").classList.add("hidden");
-    } else {
-        document.querySelector("#mix-a").classList.add("hidden");
-        document.querySelector("#mix-b").classList.remove("hidden");
-    }
+    updateChannelRows();
 
+    pluginSettings = Utils.getFormValue(document.querySelector("#volume-form"));
+    $PI.setSettings(pluginSettings);
+});
+
+document.querySelector("#target").addEventListener('change', (e) => {
+    updateChannelRows();
+
+    pluginSettings = Utils.getFormValue(document.querySelector("#volume-form"));
+    $PI.setSettings(pluginSettings);
+});
+
+document.querySelector("#fader").addEventListener('change', (e) => {
     pluginSettings = Utils.getFormValue(document.querySelector("#volume-form"));
     $PI.setSettings(pluginSettings);
 });

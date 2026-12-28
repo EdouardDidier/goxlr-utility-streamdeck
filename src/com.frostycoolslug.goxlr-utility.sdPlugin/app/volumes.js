@@ -17,14 +17,44 @@ function encoderValueFeedback(value, muted) {
     };
 }
 
-// Title above the encoder value. The user's typed title is a template with {Channel} and {Mix} placeholders,
+// Fader A..D is shown as 1..4 when an encoder follows a fader, otherwise "".
+function encoderFaderNumber(settings) {
+    return (settings.target === "fader") ? String("ABCD".indexOf(settings.fader) + 1) : "";
+}
+
+// An encoder that follows a fader uses whatever channel that fader holds right now. Returns a copy, the input is never changed.
+function resolveEncoderSettings(settings) {
+    if (settings.target !== "fader") {
+        return settings;
+    }
+
+    let resolved = {...settings};
+    let mixer = (status !== undefined) ? status.mixers[settings.serial] : undefined;
+    let fader = (mixer !== undefined) ? mixer.fader_status[settings.fader] : undefined;
+    let channel = (fader !== undefined) ? Object.keys(ChannelNameReadable).find((name) => ChannelNameReadable[name] === fader.channel) : undefined;
+
+    resolved.channel = channel;
+    resolved["sub-channel"] = channel;
+    // These channels have no Mix B, so they always use Mix A.
+    resolved.mix = (["LineOut", "MicMonitor", "Headphones"].includes(fader?.channel)) ? "A" : (settings.mix ?? "A");
+    return resolved;
+}
+
+// Title above the encoder value. The user's typed title is a template with {Channel}, {Mix} and {Fader} placeholders,
 // falling back to the channel name plus its mix suffix when there is no template.
-function formatEncoderTitle(context, channel, mix) {
+// When an encoder follows a fader that has no channel right now, the channel is named by the fader instead.
+function formatEncoderTitle(context, channel, mix, fader) {
+    if (channel === undefined && fader !== "") {
+        channel = "Fader " + fader;
+    }
     let template = encoderTitles[context];
     if (template === undefined || template.trim() === "") {
         return channel + ((mix !== "") ? " [" + mix + "]" : "");
     }
-    return template.replace(/\{(channel|mix)\}/gi, (match, name) => (name.toLowerCase() === "channel") ? channel : mix).trim();
+    return template.replace(/\{(channel|mix|fader)\}/gi, (match, name) => {
+        let key = name.toLowerCase();
+        return (key === "channel") ? channel : (key === "mix") ? mix : fader;
+    }).trim();
 }
 
 // External handlers for if the device disappears, or we're not connected..
@@ -36,17 +66,10 @@ function encoderVolumeMonitorExternalStateChange() {
 }
 
 function createEncoderVolumeMonitor(context, settings) {
-    let serial = settings.serial;
-    let mix = settings.mix;
-    let channel_a = settings.channel;
-    let channel_b = settings['sub-channel'];
-
     if (encoderVolumeMonitors[context] !== undefined) {
         encoderVolumeMonitors[context].destroy();
-        encoderVolumeMonitors[context] = new EncoderVolumeMonitor(context, serial, mix, channel_a, channel_b);
-    } else {
-        encoderVolumeMonitors[context] = new EncoderVolumeMonitor(context, serial, mix, channel_a, channel_b);
     }
+    encoderVolumeMonitors[context] = new EncoderVolumeMonitor(context, settings);
     encoderVolumeMonitors[context].setState();
 }
 
@@ -55,6 +78,7 @@ class EncoderVolumeMonitor {
     // access to them.
     context = undefined;
 
+    settings = undefined;
     serial = undefined;
     mix = undefined;
     channel_a = undefined;
@@ -66,21 +90,18 @@ class EncoderVolumeMonitor {
 
     #event_handle = () => {};
 
-    constructor(context, serial, mix, channel_a, channel_b) {
+    constructor(context, settings) {
         this.context = context;
-        this.serial = serial;
-        this.mix = mix;
-        this.channel_a = channel_a;
-        this.channel_b = channel_b;
-        this.monitor_a = `/mixers/${serial}/levels/volumes/${ChannelNameReadable[channel_a]}`;
-        this.monitor_b = `/mixers/${serial}/levels/submix/inputs/${ChannelNameReadable[channel_b]}/volume`;
+        this.settings = settings;
+        this.serial = settings.serial;
+        this.#refreshChannels();
 
         // Monitor for Submix Enable / Disable...
-        this.monitor_submix = `/mixers/${serial}/levels/submix`;
-        this.device = `/mixers/${serial}`
+        this.monitor_submix = `/mixers/${this.serial}/levels/submix`;
+        this.device = `/mixers/${this.serial}`
 
-        this.fader_status = `/mixers/${serial}/fader_status/`;
-        this.cough_button = `/mixers/${serial}/cough_button`;
+        this.fader_status = `/mixers/${this.serial}/fader_status/`;
+        this.cough_button = `/mixers/${this.serial}/cough_button`;
 
         let self = this;
         this.#event_handle = function(e) {
@@ -97,6 +118,16 @@ class EncoderVolumeMonitor {
         eventTarget.removeEventListener("patch", this.#event_handle);
     }
 
+    // The channels can follow a fader, so they're resolved again whenever the state is needed.
+    #refreshChannels() {
+        let resolved = resolveEncoderSettings(this.settings);
+        this.mix = resolved.mix;
+        this.channel_a = resolved.channel;
+        this.channel_b = resolved['sub-channel'];
+        this.monitor_a = `/mixers/${this.serial}/levels/volumes/${ChannelNameReadable[this.channel_a]}`;
+        this.monitor_b = `/mixers/${this.serial}/levels/submix/inputs/${ChannelNameReadable[this.channel_b]}/volume`;
+    }
+
     #onEvent(self, event) {
         let patch = event.patch;
         if (patch.path === self.device || patch.path === self.monitor_a || patch.path === self.monitor_b || patch.path === self.monitor_submix
@@ -106,22 +137,28 @@ class EncoderVolumeMonitor {
     }
 
     setState() {
+        this.#refreshChannels();
+
         if (!websocket.is_connected() || status === undefined || status.mixers[this.serial] === undefined) {
-            $SD.setFeedback(this.context, {
+            let feedback = {
                 indicator: {
                     value: 0
                 },
                 ...encoderValueFeedback("??", false),
-            })
+            };
+            if (this.settings.target === "fader") {
+                feedback.dial_title = formatEncoderTitle(this.context, undefined, "", encoderFaderNumber(this.settings));
+            }
+            $SD.setFeedback(this.context, feedback);
             return;
         }
 
         let submix_supported = status.mixers[this.serial].levels.submix_supported === true;
         let submix_enabled = (status.mixers[this.serial].levels.submix !== null);
 
-        // Before we do anything else, is the Mic Monitor active?
+        // Before we do anything else, is the Mic Monitor active? A fader following Mic Monitor is shown normally.
         let ch_a = ChannelNameReadable[this.channel_a];
-        if (submix_supported && submix_enabled && this.mix === "A" && ch_a === "MicMonitor") {
+        if (submix_supported && submix_enabled && this.mix === "A" && ch_a === "MicMonitor" && this.settings.target !== "fader") {
             // Do nothing, we shouldn't be able to manipulate the Mic Monitor in this scenario
             return;
         }
@@ -155,7 +192,7 @@ class EncoderVolumeMonitor {
         let muted = isChannelMuted(this.serial, shown_channel);
 
         $SD.setFeedback(this.context, {
-            dial_title: formatEncoderTitle(this.context, channel, mix_label),
+            dial_title: formatEncoderTitle(this.context, channel, mix_label, encoderFaderNumber(this.settings)),
             ...encoderValueFeedback(percent + "%", muted),
             indicator: {
                 value: percent,
@@ -249,8 +286,9 @@ function runEncoderAction(name, context, payload) {
 }
 
 function toggleEncoderMute(context, payload) {
-    let serial = payload.settings.serial;
-    let mix = payload.settings.mix;
+    let settings = resolveEncoderSettings(payload.settings);
+    let serial = settings.serial;
+    let mix = settings.mix;
 
     if (!websocket.is_connected()) {
         console.warn("Not Connected to Utility, Unable to Execute");
@@ -262,7 +300,7 @@ function toggleEncoderMute(context, payload) {
         let submix_supported = status.mixers[serial].levels.submix_supported === true;
         let submix_enabled = (status.mixers[serial].levels.submix !== null);
 
-        let channel = ChannelNameReadable[(mix === "B") ? payload.settings["sub-channel"] : payload.settings.channel];
+        let channel = ChannelNameReadable[(mix === "B") ? settings["sub-channel"] : settings.channel];
 
         if ((submix_supported && submix_enabled && channel === "MicMonitor") || channel === undefined) {
             $SD.showAlert(context);
@@ -277,9 +315,10 @@ function toggleEncoderMute(context, payload) {
 
 function switchMix(context, payload) {
     // Ok, we're going to change the setting here and flip our mix if supported
-    let serial = payload.settings.serial;
-    let mix = payload.settings.mix;
-    let channel_a = ChannelNameReadable[payload.settings.channel];
+    let resolved = resolveEncoderSettings(payload.settings);
+    let serial = resolved.serial;
+    let mix = resolved.mix;
+    let channel_a = ChannelNameReadable[resolved.channel];
 
     if (!websocket.is_connected()) {
         console.warn("Not Connected to Utility, Unable to Execute");
@@ -306,16 +345,20 @@ function switchMix(context, payload) {
         }
 
         let settings = payload.settings;
-        settings.mix = (mix === "A") ? "B" : "A";
-        if (mix === "A") {
-            // We need to set the Mix B channel
-            settings["sub-channel"] = payload.settings.channel;
-            settings.mix = "B";
+        if (payload.settings.target === "fader") {
+            // The fader picks the channels, so only the mix is saved.
+            settings = {...payload.settings, mix: (mix === "A") ? "B" : "A"};
         } else {
-            settings.channel = payload.settings["sub-channel"];
-            settings.mix = "A";
+            settings.mix = (mix === "A") ? "B" : "A";
+            if (mix === "A") {
+                // We need to set the Mix B channel
+                settings["sub-channel"] = payload.settings.channel;
+                settings.mix = "B";
+            } else {
+                settings.channel = payload.settings["sub-channel"];
+                settings.mix = "A";
+            }
         }
-
 
         $SD.setSettings(context, settings);
         $SD.getSettings(context);
@@ -325,12 +368,13 @@ function switchMix(context, payload) {
 // This is incredibly similar to the button press above, but with some tiny changes
 changeVolume.onDialRotate(({action, context, device, event, payload}) => {
     // Toggle the Setting..
-    let serial = payload.settings.serial;
-    let mix = payload.settings.mix;
-    let mode = payload.settings.mode;
+    let settings = resolveEncoderSettings(payload.settings);
+    let serial = settings.serial;
+    let mix = settings.mix;
+    let mode = settings.mode;
 
-    let channel_a = ChannelNameReadable[payload.settings.channel];
-    let channel_b = ChannelNameReadable[payload.settings["sub-channel"]];
+    let channel_a = ChannelNameReadable[settings.channel];
+    let channel_b = ChannelNameReadable[settings["sub-channel"]];
 
     // Get the Adjustment, we're doing 2% per tick
     let adjustment = Math.round((2 / 100) * 255) * payload.ticks;
@@ -340,6 +384,10 @@ changeVolume.onDialRotate(({action, context, device, event, payload}) => {
         $SD.showAlert(context);
     } else if (status === undefined || status.mixers[serial] === undefined) {
         console.warn("Mixer isn't present, unable to perform action")
+        $SD.showAlert(context);
+    } else if (channel_a === undefined) {
+        // A fader following no channel right now has nothing to adjust
+        console.warn("Channel isn't resolved, unable to perform action");
         $SD.showAlert(context);
     } else {
         let submix_supported = status.mixers[serial].levels.submix_supported === true;
@@ -408,11 +456,12 @@ changeVolume.onTitleParametersDidChange(({action, context, device, event, payloa
 
 function setupEncoder(context, payload) {
     if (payload.controller === "Encoder") {
-        let serial = payload.settings.serial;
-        let mix = payload.settings.mix;
-        let channel_a = payload.settings.channel;
-        let ch_a = ChannelNameReadable[payload.settings.channel];
-        let channel_b = payload.settings["sub-channel"];
+        let settings = resolveEncoderSettings(payload.settings);
+        let serial = settings.serial;
+        let mix = settings.mix;
+        let channel_a = settings.channel;
+        let ch_a = ChannelNameReadable[settings.channel];
+        let channel_b = settings["sub-channel"];
         let channel = (mix === "A") ? channel_a : channel_b;
         let mix_label = "";
 
@@ -434,7 +483,7 @@ function setupEncoder(context, payload) {
         }
 
         $SD.setFeedback(context, {
-            dial_title: formatEncoderTitle(context, channel, mix_label),
+            dial_title: formatEncoderTitle(context, channel, mix_label, encoderFaderNumber(payload.settings)),
             indicator: {
                 value: 0
             },

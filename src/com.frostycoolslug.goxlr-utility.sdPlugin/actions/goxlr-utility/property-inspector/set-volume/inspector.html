@@ -49,6 +49,25 @@
                     </select>
                 </div>
 
+                <div class="hidden" id="encoder-target">
+                    <div class="sdpi-item">
+                        <div class="sdpi-item-label">Control</div>
+                        <select class="sdpi-item-value" id="target" name="target">
+                            <option value="channel">Channel</option>
+                            <option value="fader">Fader</option>
+                        </select>
+                    </div>
+                    <div class="sdpi-item hidden" id="fader-row">
+                        <div class="sdpi-item-label">Fader</div>
+                        <select class="sdpi-item-value" id="fader" name="fader">
+                            <option value="A">Fader 1</option>
+                            <option value="B">Fader 2</option>
+                            <option value="C">Fader 3</option>
+                            <option value="D">Fader 4</option>
+                        </select>
+                    </div>
+                </div>
+
                 <div class="sdpi-item hidden" id="submix">
                     <div class="sdpi-item-label">Mix</div>
                     <select class="sdpi-item-value" id="mix" name="mix">
