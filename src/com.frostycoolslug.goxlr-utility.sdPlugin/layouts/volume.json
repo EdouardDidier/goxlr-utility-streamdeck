@@ -2,7 +2,7 @@
     "id": "goxlrVolume",
     "items": [
         {
-            "key": "title",
+            "key": "dial_title",
             "type": "text",
             "rect": [16, 10, 136, 24],
             "font": {

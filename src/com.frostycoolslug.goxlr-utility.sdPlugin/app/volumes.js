@@ -1,5 +1,8 @@
 const changeVolume = new Action('com.zeddydy.goxlr-utility.volume');
 const encoderVolumeMonitors = {};
+// Titles typed by the user, keyed by context. Entries are never deleted: the event is not guaranteed
+// to be sent again when the action reappears.
+const encoderTitles = {};
 
 const MuteIcon = "data:image/svg+xml;charset=utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="M4 12h6l8-7v22l-8-7H4z" fill="#fff"/><path d="M21 12l8 8M29 12l-8 8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`);
 
@@ -12,6 +15,16 @@ function encoderValueFeedback(value, muted) {
             opacity: muted ? 1 : 0
         }
     };
+}
+
+// Title above the encoder value. The user's typed title is a template with {Channel} and {Mix} placeholders,
+// falling back to the channel name plus its mix suffix when there is no template.
+function formatEncoderTitle(context, channel, mix) {
+    let template = encoderTitles[context];
+    if (template === undefined || template.trim() === "") {
+        return channel + ((mix !== "") ? " [" + mix + "]" : "");
+    }
+    return template.replace(/\{(channel|mix)\}/gi, (match, name) => (name.toLowerCase() === "channel") ? channel : mix).trim();
 }
 
 // External handlers for if the device disappears, or we're not connected..
@@ -114,13 +127,14 @@ class EncoderVolumeMonitor {
         }
 
 
-        let title = (this.mix === "A") ? this.channel_a : this.channel_b;
+        let channel = (this.mix === "A") ? this.channel_a : this.channel_b;
         // Make sure submixes are supported and enabled, and that this channel supports submixing
+        let mix_label = "";
         if (submix_supported && submix_enabled) {
             if (this.mix === "A" && (ch_a === "LineOut" || ch_a === "MicMonitor" || ch_a === "Headphones")) {
                 // Do Nothing
             } else {
-                title = title + " [" + this.mix + "]";
+                mix_label = this.mix;
             }
         }
 
@@ -141,7 +155,7 @@ class EncoderVolumeMonitor {
         let muted = isChannelMuted(this.serial, shown_channel);
 
         $SD.setFeedback(this.context, {
-            title: title,
+            dial_title: formatEncoderTitle(this.context, channel, mix_label),
             ...encoderValueFeedback(percent + "%", muted),
             indicator: {
                 value: percent,
@@ -383,6 +397,15 @@ changeVolume.onWillDisappear(({action, event, context, device, payload}) => {
     }
 });
 
+changeVolume.onTitleParametersDidChange(({action, context, device, event, payload}) => {
+    if (payload.controller === "Encoder") {
+        encoderTitles[context] = payload.title ?? "";
+        if (encoderVolumeMonitors[context] !== undefined) {
+            encoderVolumeMonitors[context].setState();
+        }
+    }
+});
+
 function setupEncoder(context, payload) {
     if (payload.controller === "Encoder") {
         let serial = payload.settings.serial;
@@ -390,7 +413,8 @@ function setupEncoder(context, payload) {
         let channel_a = payload.settings.channel;
         let ch_a = ChannelNameReadable[payload.settings.channel];
         let channel_b = payload.settings["sub-channel"];
-        let title = (mix === "A") ? channel_a : channel_b;
+        let channel = (mix === "A") ? channel_a : channel_b;
+        let mix_label = "";
 
 
         if (websocket.is_connected() && status !== undefined && status.mixers[serial] !== undefined) {
@@ -404,13 +428,13 @@ function setupEncoder(context, payload) {
                     // Do nothing..
                     console.log("NO MIX ADDED");
                 } else {
-                    title = title + " [" + mix + "]";
+                    mix_label = mix;
                 }
             }
         }
 
         $SD.setFeedback(context, {
-            title: title,
+            dial_title: formatEncoderTitle(context, channel, mix_label),
             indicator: {
                 value: 0
             },
