@@ -37,6 +37,7 @@ function getSubmixInput(serial, channel) {
     return undefined;
 }
 
+// True only for a real mute (fader or cough button). Volume-simulated channels are not reported as muted.
 function isChannelMuted(serial, channel) {
     if (channel === undefined || status === undefined || status.mixers[serial] === undefined) {
         return false;
@@ -45,6 +46,14 @@ function isChannelMuted(serial, channel) {
     let mute = findChannelMute(serial, channel);
     if (mute.type === "fader" || mute.type === "cough") {
         return mute.state !== "Unmuted";
+    }
+    return false;
+}
+
+// True when a volume mute is in effect: we stored an entry and the channel is still silent.
+function isVolumeSilenced(serial, channel) {
+    if (channel === undefined || status === undefined || status.mixers[serial] === undefined) {
+        return false;
     }
 
     let entry = simulatedMutes[`${serial}/${channel}`];
@@ -84,7 +93,7 @@ function toggleChannelMute(serial, channel) {
     let levels = status.mixers[serial].levels;
     let submixInput = getSubmixInput(serial, channel);
 
-    if (isChannelMuted(serial, channel)) {
+    if (isVolumeSilenced(serial, channel)) {
         let entry = simulatedMutes[key];
         sendVolume(serial, channel, entry.volume);
         // A linked submix follows the main volume, so only restore it separately when it is not linked.
